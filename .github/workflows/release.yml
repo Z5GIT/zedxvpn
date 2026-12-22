@@ -67,7 +67,7 @@ jobs:
           mkdir -p app/libs
           cd zedxcore
           gomobile bind \
-            -target=android/arm64,android/arm \
+            -target=android/arm64,android/arm,android/amd64 \
             -androidapi 24 \
             -trimpath \
             -ldflags="-checklinkname=0 -s -w -buildid= -extldflags=-Wl,-z,max-page-size=16384,--pack-dyn-relocs=android" \
@@ -102,7 +102,7 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build release APK
+      - name: Build release APKs
         env:
           ZEDX_KEYSTORE_PATH: ${{ runner.temp }}/zedx-release.jks
           ZEDX_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -111,15 +111,25 @@ jobs:
         run: |
           gradle --no-daemon --console=plain :app:assembleRelease \
             -PzedxVersionName="$VERSION" -PzedxVersionCode="$VERSION_CODE"
-          cp app/build/outputs/apk/release/app-release.apk "ZedX-v${VERSION}.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "ZedX-v${VERSION}.apk" || true
+          OUT=app/build/outputs/apk/release
+          ls -l "$OUT"
+          mkdir -p dist
+          cp "$OUT/app-universal-release.apk" dist/ZedX.apk
+          cp "$OUT/app-arm64-v8a-release.apk" dist/ZedX-arm64-v8a.apk
+          cp "$OUT/app-armeabi-v7a-release.apk" dist/ZedX-armeabi-v7a.apk
+          cp "$OUT/app-x86_64-release.apk" dist/ZedX-x86_64.apk
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          for f in dist/*.apk; do
+            "$APKSIGNER" verify --print-certs "$f" | grep -E "certificate (DN|SHA-256)"
+          done
+          (cd dist && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS)
 
-      - name: Create tag, release and upload APK
+      - name: Create tag, release and upload APKs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES=$(printf 'ZedX %s\n\n- Built from commit %s\n- Android 7.0 and newer (arm64-v8a, armeabi-v7a)\n- Xray-core via libXray\n' "$VERSION" "$GITHUB_SHA")
-          gh release create "v${VERSION}" "ZedX-v${VERSION}.apk" \
+          NOTES=$(printf 'ZedX %s\n\n- Built from commit %s\n- Android 7.0 and newer\n- Xray-core via libXray\n\nFiles:\n- ZedX.apk: all architectures (universal)\n- ZedX-arm64-v8a.apk: 64-bit ARM\n- ZedX-armeabi-v7a.apk: 32-bit ARM\n- ZedX-x86_64.apk: emulators and Chromebooks\n- SHA256SUMS: checksums\n' "$VERSION" "$GITHUB_SHA")
+          gh release create "v${VERSION}" dist/ZedX.apk dist/ZedX-arm64-v8a.apk dist/ZedX-armeabi-v7a.apk dist/ZedX-x86_64.apk dist/SHA256SUMS \
             --title "ZedX ${VERSION}" \
             --notes "$NOTES" \
             --target "$GITHUB_SHA"
