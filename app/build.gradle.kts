@@ -30,6 +30,16 @@ android {
         }
     }
 
+    // One APK per CPU architecture, plus one universal APK with all of them.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -48,9 +58,9 @@ android {
     }
 
     packaging {
-        // Keep the native libraries compressed to make the APK smaller.
+        // Store native libraries uncompressed and page-aligned (needed for 16 KB page devices).
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
         }
     }
 }
