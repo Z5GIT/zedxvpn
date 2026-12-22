@@ -1,0 +1,11 @@
+{
+  "name": "zedx-webtest",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "test:web": "node tools/webtest.js"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}

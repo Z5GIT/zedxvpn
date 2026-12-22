@@ -32,6 +32,7 @@ window.ZedXNative = {
   disconnect: () => { nativeCalls.push(['disconnect']); stubState.status = 'disconnected'; },
   getApps: () => JSON.stringify({ apps: [{ pkg: 'org.telegram.messenger', label: 'Telegram' }, { pkg: 'com.android.chrome', label: 'Chrome' }] }),
   getServers: () => JSON.stringify({ servers: [{ id: 'abc', remark: 'TR-1', protocol: 'VLESS', host: '1.2.3.4', port: 443, code: 'TR', delay: 120 }], pinned: '' }),
+  countryNum: code => ({ IR: 364, TR: 792, DE: 276, US: 840 }[String(code).toUpperCase()] || 0),
   geoForHost: () => JSON.stringify({ lat: 41, lon: 29, code: 'TR', city: 'Istanbul' }),
   setPin: (...a) => { nativeCalls.push(['setPin', ...a]); },
   startDownload: (...a) => { nativeCalls.push(['startDownload', ...a]); updateState.phase = 'downloading'; updateState.rx = 1000; updateState.speed = 500; },
