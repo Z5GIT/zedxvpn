@@ -31,9 +31,13 @@
 
 ## ساخت محلی
 
-نیازها: JDK 17، Android SDK (API 35، Build-Tools 35)، NDK، Go 1.27، gomobile.
+نیازها: JDK 17، Android SDK (API 35، Build-Tools 35)، NDK، Go 1.27، gomobile، Node (برای بررسی نحوی).
 
 ```bash
+# ۰. سرهم کردن اسکریپت رابط وب از سه بخش موجود در web/
+cat web/app.part1.js web/app.part2.js web/app.part3.js > app/src/main/assets/app.js
+node --check app/src/main/assets/app.js
+
 # ۱. ساخت پل Xray (یک بار، یا بعد از تغییر zedxcore/)
 cd zedxcore
 go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261011034528-197770444867
@@ -58,8 +62,9 @@ ZEDX_KEYSTORE_PATH=... ZEDX_KEYSTORE_PASSWORD=... ZEDX_KEY_ALIAS=... ZEDX_KEY_PA
 | --- | --- |
 | `zedxcore/` | پل Go روی libXray و Xray-core: اجرای Xray با TUN fd، آمار ترافیک، محافظت سوکت‌ها |
 | `app/src/main/java/com/zedx/vpn/` | سرویس VPN، جمع‌آوری و تست کانفیگ‌ها، مدیریت به‌روزرسانی، پل JavaScript |
-| `app/src/main/assets/` | رابط وب (`ZedX.html`، `app.js`). Leaflet، فونت وزیرمتن، دادهٔ نقشه و `geosite.dat` هنگام ساخت توسط ورک‌فلو دانلود می‌شوند |
-| `tools/webtest.js` | تست دود رابط وب با jsdom و لایهٔ بومی ساختگی (نیاز به فایل‌های دانلودی بالا در assets) |
+| `web/app.part1.js` تا `part3.js` | کد رابط وب؛ ورک‌فلو آن‌ها را به `app/src/main/assets/app.js` می‌چسباند |
+| `app/src/main/assets/ZedX.html` | صفحهٔ رابط کاربری. Leaflet، فونت وزیرمتن، دادهٔ نقشه و `geosite.dat` هنگام ساخت توسط ورک‌فلو دانلود می‌شوند |
+| `tools/webtest.js` | تست دود رابط وب با jsdom و لایهٔ بومی ساختگی |
 | `.github/workflows/release.yml` | ساخت و انتشار APK |
 
 ## مجوزها

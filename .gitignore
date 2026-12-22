@@ -8,13 +8,14 @@ local.properties
 *.iml
 .idea/
 
-# Third-party web assets: fetched by .github/workflows/release.yml (and needed locally for builds/tests)
+# Generated at build time: web/ parts -> app.js, plus fetched third-party assets
+app/src/main/assets/app.js
 app/src/main/assets/lib/
 app/src/main/assets/fonts/
 app/src/main/assets/data/
 app/src/main/assets/geosite.dat
 
-# Local design source (the generated app/src/main/assets/ZedX.html is in the repo)
+# Local design source
 design/
 
 # Local tooling
