@@ -37,7 +37,7 @@ jobs:
 
       - name: Run web smoke test
         run: |
-          npm ci
+          npm install
           node tools/webtest.js
 
       - name: Set up JDK 17
