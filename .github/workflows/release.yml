@@ -36,6 +36,11 @@ jobs:
           cat web/app.part1.js web/app.part2.js web/app.part3.js > app/src/main/assets/app.js
           node --check app/src/main/assets/app.js
 
+      - name: Run web smoke test
+        run: |
+          npm ci
+          node tools/webtest.js
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -80,7 +85,7 @@ jobs:
           curl -fsSL -o "$A/lib/leaflet.js" https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js
           curl -fsSL -o "$A/lib/leaflet.css" https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css
           curl -fsSL -o "$A/lib/topojson-client.min.js" https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js
-          curl -fsSL -o "$A/data/countries-110m.json" https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json
+          curl -fsSL -o "$A/data/countries-50m.json" https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json
           for w in Regular Medium SemiBold Bold ExtraBold; do
             curl -fsSL -o "$A/fonts/Vazirmatn-$w.woff2" "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-$w.woff2"
           done
