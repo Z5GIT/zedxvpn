@@ -1,4 +1,3 @@
-}
 
 /* ---------- Navigation ---------- */
 const navigation = ['home'];
