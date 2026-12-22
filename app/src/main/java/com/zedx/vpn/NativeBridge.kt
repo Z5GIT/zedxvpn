@@ -180,6 +180,9 @@ class NativeBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
+    fun countryNum(code: String?): Int = Countries.ALL[code?.trim()?.uppercase()]?.num ?: 0
+
+    @JavascriptInterface
     fun getUpdate(): String = UpdateManager.stateJson(ctx)
 
     @JavascriptInterface

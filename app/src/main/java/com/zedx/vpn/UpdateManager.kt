@@ -45,6 +45,9 @@ object UpdateManager {
     var url: String = ""
         private set
     @Volatile
+    var apkFileName: String = ""
+        private set
+    @Volatile
     var notes: String = ""
         private set
     @Volatile
@@ -83,31 +86,6 @@ object UpdateManager {
 
     fun updateFile(ctx: Context): File = File(ctx.filesDir, "updates/update.apk")
 
-    /** Picks the APK asset for this device CPU, or the universal APK when there is no exact match. */
-    private fun pickAsset(assets: org.json.JSONArray): JSONObject? {
-        val abis = try {
-            Build.SUPPORTED_ABIS ?: emptyArray()
-        } catch (_: Exception) {
-            emptyArray()
-        }
-        val known = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
-        val wanted = known.firstOrNull { abi -> abis.contains(abi) }
-        val list = ArrayList<JSONObject>()
-        for (i in 0 until assets.length()) {
-            val a = assets.optJSONObject(i) ?: continue
-            val name = a.optString("name")
-            if (name.endsWith(".apk", true)) list.add(a)
-        }
-        if (list.isEmpty()) return null
-        // 0 = exact CPU match, 1 = universal APK, 2 = APK for another CPU.
-        fun rank(name: String): Int {
-            val hit = known.firstOrNull { name.contains(it, true) } ?: return 1
-            return if (hit == wanted) 0 else 2
-        }
-        val best = list.minByOrNull { rank(it.optString("name")) } ?: return null
-        return if (rank(best.optString("name")) <= 1) best else null
-    }
-
     fun check(ctx: Context, force: Boolean) {
         val app = ctx.applicationContext
         if (checking) return
@@ -126,10 +104,30 @@ object UpdateManager {
                 val assets = json.optJSONArray("assets")
                 var apkUrl = ""
                 var apkSize = 0L
-                val pick = if (assets != null) pickAsset(assets) else null
-                if (pick != null) {
-                    apkUrl = pick.optString("browser_download_url")
-                    apkSize = pick.optLong("size")
+                if (assets != null) {
+                    // Prefer the APK that matches this device's CPU. Fall back to the universal APK.
+                    val abis = Build.SUPPORTED_ABIS ?: emptyArray()
+                    val wanted = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86").firstOrNull { abi -> abis.contains(abi) }
+                    val list = ArrayList<JSONObject>()
+                    for (i in 0 until assets.length()) {
+                        assets.optJSONObject(i)?.let { if (it.optString("name").endsWith(".apk", true)) list.add(it) }
+                    }
+                    fun abiRank(name: String): Int {
+                        for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")) {
+                            if (name.contains(abi, true)) return if (abi == wanted) 0 else 2
+                        }
+                        return 1
+                    }
+                    val pick = list.minByOrNull { abiRank(it.optString("name")) }
+                    if (pick != null) {
+                        val name = pick.optString("name")
+                        // Use a matching or universal APK only; never install an APK for another CPU.
+                        if (abiRank(name) <= 1) {
+                            apkUrl = pick.optString("browser_download_url")
+                            apkSize = pick.optLong("size")
+                            apkFileName = name
+                        }
+                    }
                 }
                 if (remoteVersion.isEmpty() || apkUrl.isEmpty()) throw RuntimeException("noReleaseApk")
                 tag = remoteTag
@@ -155,6 +153,7 @@ object UpdateManager {
         val app = ctx.applicationContext
         if (downloading) return
         val targetUrl = downloadUrl.ifEmpty { url }
+        if (apkFileName.isEmpty() && targetUrl.isNotEmpty()) apkFileName = targetUrl.substringAfterLast('/')
         if (targetUrl.isEmpty()) {
             downloadError = "badUrl"
             return
@@ -231,6 +230,39 @@ object UpdateManager {
     fun install(activity: Activity): JSONObject {
         val file = updateFile(activity)
         if (!file.exists() || file.length() == 0L) return JSONObject().put("ok", false).put("error", "noFile")
+        // Verify the downloaded APK against SHA256SUMS published with the release.
+        try {
+            val expectedName = apkFileName.ifEmpty { url.substringAfterLast('/') }
+            val sumsUrl = if (url.isNotEmpty()) url.substringBeforeLast('/') + "/SHA256SUMS" else ""
+            if (sumsUrl.isEmpty()) throw RuntimeException("noSumsUrl")
+            val sumsText = Http.text(sumsUrl, 20000)
+            var expectedHash = ""
+            for (line in sumsText.lineSequence()) {
+                val parts = line.trim().split(Regex("\\s+"))
+                if (parts.size >= 2 && parts[1].trimStart('*').endsWith(expectedName, true)) {
+                    expectedHash = parts[0]
+                    break
+                }
+            }
+            if (expectedHash.isEmpty()) throw RuntimeException("noChecksum")
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(65536)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+                try { file.delete() } catch (_: Exception) { }
+                return JSONObject().put("ok", false).put("error", "checksumMismatch")
+            }
+        } catch (e: Exception) {
+            try { file.delete() } catch (_: Exception) { }
+            return JSONObject().put("ok", false).put("error", e.message ?: "verifyFailed")
+        }
         if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
             try {
                 activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.packageName)))
