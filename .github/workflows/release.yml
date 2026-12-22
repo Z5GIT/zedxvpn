@@ -30,10 +30,9 @@ jobs:
           echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
           echo "Building ZedX $V ($CODE)"
 
-      - name: Assemble web UI script
+      - name: Verify web UI script
         run: |
-          mkdir -p app/src/main/assets
-          cat web/app.part1.js web/app.part2.js web/app.part3.js > app/src/main/assets/app.js
+          test -s app/src/main/assets/app.js
           node --check app/src/main/assets/app.js
 
       - name: Run web smoke test
