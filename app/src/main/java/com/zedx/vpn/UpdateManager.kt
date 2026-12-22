@@ -83,6 +83,31 @@ object UpdateManager {
 
     fun updateFile(ctx: Context): File = File(ctx.filesDir, "updates/update.apk")
 
+    /** Picks the APK asset for this device CPU, or the universal APK when there is no exact match. */
+    private fun pickAsset(assets: org.json.JSONArray): JSONObject? {
+        val abis = try {
+            Build.SUPPORTED_ABIS ?: emptyArray()
+        } catch (_: Exception) {
+            emptyArray()
+        }
+        val known = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        val wanted = known.firstOrNull { abi -> abis.contains(abi) }
+        val list = ArrayList<JSONObject>()
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val name = a.optString("name")
+            if (name.endsWith(".apk", true)) list.add(a)
+        }
+        if (list.isEmpty()) return null
+        // 0 = exact CPU match, 1 = universal APK, 2 = APK for another CPU.
+        fun rank(name: String): Int {
+            val hit = known.firstOrNull { name.contains(it, true) } ?: return 1
+            return if (hit == wanted) 0 else 2
+        }
+        val best = list.minByOrNull { rank(it.optString("name")) } ?: return null
+        return if (rank(best.optString("name")) <= 1) best else null
+    }
+
     fun check(ctx: Context, force: Boolean) {
         val app = ctx.applicationContext
         if (checking) return
@@ -101,15 +126,10 @@ object UpdateManager {
                 val assets = json.optJSONArray("assets")
                 var apkUrl = ""
                 var apkSize = 0L
-                if (assets != null) {
-                    for (i in 0 until assets.length()) {
-                        val asset = assets.optJSONObject(i) ?: continue
-                        if (asset.optString("name").endsWith(".apk", true)) {
-                            apkUrl = asset.optString("browser_download_url")
-                            apkSize = asset.optLong("size")
-                            break
-                        }
-                    }
+                val pick = if (assets != null) pickAsset(assets) else null
+                if (pick != null) {
+                    apkUrl = pick.optString("browser_download_url")
+                    apkSize = pick.optLong("size")
                 }
                 if (remoteVersion.isEmpty() || apkUrl.isEmpty()) throw RuntimeException("noReleaseApk")
                 tag = remoteTag
