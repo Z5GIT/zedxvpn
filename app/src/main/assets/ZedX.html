@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0b10">
+<title>ZedX</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+@font-face{font-family:"Vazirmatn";src:url("fonts/Vazirmatn-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Vazirmatn";src:url("fonts/Vazirmatn-Medium.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Vazirmatn";src:url("fonts/Vazirmatn-SemiBold.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Vazirmatn";src:url("fonts/Vazirmatn-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Vazirmatn";src:url("fonts/Vazirmatn-ExtraBold.woff2") format("woff2");font-weight:800 900;font-display:swap}
+.flag-emoji{font-size:22px;line-height:1;display:grid;place-items:center;width:100%;height:100%}
+.location-item .flag,.country-icon{display:grid;place-items:center}
+.toggle-mini[disabled]{opacity:.4;cursor:not-allowed}
+.update-error{color:#f0605d;font-size:13px;margin:10px 4px 0;line-height:1.8}
+.route-empty{display:block}
+</style>
+<style>
+:root{color-scheme:dark;--bg:#0a0b10;--panel:#151821;--panel2:#1b202a;--line:#292e39;--text:#f4f5f8;--muted:#989eae;--blue:#4388f5;--green:#2fd05a;--font:"Vazirmatn","Vazirmatn FD",Tahoma,system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#050609;color:var(--text)}
+body,button,input,textarea,select{font-family:var(--font)}
+body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+button{color:inherit}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+#app{position:relative;width:100%;max-width:520px;height:100vh;height:100dvh;margin:0 auto;background:var(--bg);overflow:hidden;isolation:isolate}
+.page{position:absolute;inset:0;background:var(--bg);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;transition:transform .3s cubic-bezier(.2,.75,.25,1),opacity .23s}
+.page::-webkit-scrollbar{display:none}.page.hidden{transform:translateX(22px);opacity:0;pointer-events:none}.page.under{transform:translateX(-14px);opacity:0;pointer-events:none}
+#home{overflow-y:auto}#homeInner{position:relative;display:flex;flex-direction:column;min-height:100%;padding-block-end:calc(24px + env(safe-area-inset-bottom))}
+/* Header */
+.header{position:absolute;z-index:5;inset-block-start:0;inset-inline:0;height:68px;pointer-events:none}
+.brand{position:absolute;right:18px;left:auto;top:13px;display:flex;align-items:center;gap:8px;direction:ltr;pointer-events:auto}
+.brand-name{font:800 24px/1 var(--font);letter-spacing:-.5px;color:#fff}.brand-mark{width:31px;height:30px;display:block}
+.profile-button{position:absolute;top:8px;left:17px;right:auto;width:48px;height:48px;border:0;border-radius:50%;background:#171a23;display:grid;place-items:center;cursor:pointer;pointer-events:auto}
+.profile-button svg{width:25px;height:25px;color:#c5cad5}
+/* Map */
+#mapArea{position:relative;flex:none;width:min(100%,46dvh,500px);aspect-ratio:1;margin:0 auto;overflow:hidden;isolation:isolate;-webkit-mask-image:linear-gradient(#000 82%,rgba(0,0,0,.96) 92%,transparent 100%);mask-image:linear-gradient(#000 82%,rgba(0,0,0,.96) 92%,transparent 100%)}
+#map{position:absolute;inset:0;width:100%;height:100%;background:var(--bg)}
+.leaflet-container{background:var(--bg);font-family:var(--font)}
+.leaflet-control-attribution{display:none!important}
+.leaflet-interactive{cursor:default}
+.zdx-route-line{stroke:url(#zdx-route-gradient)!important;stroke-width:2.5;stroke-opacity:1;stroke-linecap:round;fill:none;pointer-events:none}
+.zdx-route-flow{stroke:#fff!important;stroke-width:1.2;stroke-opacity:.58;stroke-dasharray:2 15;stroke-linecap:round;fill:none;animation:dashFlow 1.5s linear infinite;pointer-events:none}
+@keyframes dashFlow{to{stroke-dashoffset:-34}}
+.zdx-marker-wrapper{background:transparent!important;border:0!important}.zdx-marker{position:relative;width:24px;height:24px;border-radius:50%;display:block}
+.zdx-marker .halo{position:absolute;inset:1px;border-radius:50%;opacity:.18}
+.zdx-marker .pulse{position:absolute;inset:6px;border:1.3px solid currentColor;border-radius:50%;animation:markerPulse 2.3s ease-out infinite}
+.zdx-marker .core{position:absolute;inset:4px;border-radius:50%;border:2px solid currentColor;background:#0a0b10}
+.zdx-marker .point{position:absolute;width:5px;height:5px;left:9.5px;top:9.5px;border-radius:50%;background:currentColor}
+.zdx-marker.origin{color:#4388f5}.zdx-marker.destination{color:#35df6b}
+@keyframes markerPulse{0%{transform:scale(.8);opacity:.8}100%{transform:scale(2.7);opacity:0}}
+.map-credit{position:absolute;z-index:500;inset-inline-start:10px;inset-block-end:10px;color:#687184;font:10px/1.4 Arial,sans-serif;pointer-events:none;direction:ltr;opacity:.65}
+.map-fallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:25px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8;z-index:2;pointer-events:none}
+.map-fallback.show{display:flex}
+.map-loading{position:absolute;z-index:2;inset-block-end:12%;inset-inline:0;text-align:center;color:#6f7789;font-size:12px;pointer-events:none;transition:opacity .3s}
+.map-loading.hide{opacity:0}
+/* Status */
+#status{position:relative;text-align:center;padding-inline:15px;margin-block-start:6px;z-index:1}
+#status h1{font-size:27px;font-weight:800;line-height:1.55;margin:0;letter-spacing:-.4px}
+#status p{font-size:16px;font-weight:500;line-height:1.7;color:var(--muted);margin:2px 0 0;min-height:29px}
+.text-enter{animation:textEnter .28s ease both}@keyframes textEnter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+/* Draggable switch */
+.switch-wrap{display:flex;justify-content:center;flex:none;padding-inline:16px;margin-block-start:clamp(25px,3.8vh,38px)}
+#connectionSwitch{position:relative;width:min(202px,60vw);aspect-ratio:2/1;height:auto;padding:0;border:0;border-radius:100px;background:#272a35;box-shadow:0 0 0 2px #1d2029;direction:ltr;overflow:hidden;cursor:grab;touch-action:none;user-select:none;transition:background .24s,box-shadow .24s,transform .15s;flex:none}
+#connectionSwitch:active{cursor:grabbing;transform:scale(.985)}
+#connectionSwitch .switch-knob{position:absolute;top:5.5%;left:calc(100% - 5.5% - 44.5%);width:44.5%;height:89%;border-radius:50%;background:#f5f6fa;box-shadow:0 3px 9px rgba(0,0,0,.3);display:grid;place-items:center;transition:left .3s cubic-bezier(.2,.8,.2,1),color .24s}
+#connectionSwitch .switch-knob svg{width:36%;height:36%;color:#586071;transition:color .24s}
+#connectionSwitch .switch-arrows{position:absolute;left:18%;top:34%;width:25%;height:32%;display:flex;align-items:center;justify-content:center;gap:0;opacity:.85;transition:opacity .18s}
+#connectionSwitch .switch-arrows svg{width:34%;height:100%;color:#454a59;margin-inline-end:-3px}
+#connectionSwitch[aria-checked="true"]{background:var(--green);box-shadow:0 0 0 2px #28b64b,0 8px 30px rgba(47,208,90,.17)}
+#connectionSwitch[aria-checked="true"] .switch-knob{left:5.5%}
+#connectionSwitch[aria-checked="true"] .switch-knob svg{color:#2fd05a}
+#connectionSwitch[aria-checked="true"] .switch-arrows{opacity:0}
+#connectionSwitch.dragging .switch-knob{transition:none}
+#connectionSwitch.busy .switch-knob{animation:knobPulse .7s ease-in-out infinite alternate}
+@keyframes knobPulse{to{transform:scale(.94)}}
+#connectionSwitch[aria-checked="true"]{animation:greenGlow 2.6s infinite}
+@keyframes greenGlow{50%{box-shadow:0 0 0 2px #28b64b,0 8px 37px rgba(47,208,90,.34)}}
+/* Bottom information */
+.home-spacer{flex:1;min-height:40px}
+.info-card{position:relative;flex:none;margin-inline:14px;height:130px;border-radius:24px;background:var(--panel);overflow:hidden;box-shadow:0 10px 35px rgba(0,0,0,.08)}
+.info-row{position:absolute;inset-inline:0;height:65px;padding-inline:14px;display:flex;align-items:center;gap:11px;min-width:0}
+#locationRow{inset-block-start:0;cursor:pointer}#trafficRow{inset-block-start:65px}
+.info-separator{position:absolute;inset-inline:14px;inset-block-start:65px;height:1px;background:var(--line)}
+.country-icon,.traffic-icon{width:33px;height:33px;flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden}
+.country-icon{background:#101b33}.country-icon svg{width:100%;height:100%}.traffic-icon{background:#102142;color:#4c91ff}.traffic-icon svg{width:22px;height:22px}
+.info-copy{flex:1;min-width:0;text-align:start}
+.info-title{font-size:17px;line-height:1.5;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info-sub{font-size:14px;line-height:1.55;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info-left{display:flex;align-items:center;gap:7px;flex:none;direction:ltr;color:#8c92a2}
+.chevron{width:15px;height:15px}.ping-dot{width:8px;height:8px;border-radius:50%;background:#f5aa2d;display:inline-block;flex:none}.ping{font:600 14px/1 var(--font);color:#cdd1dc;letter-spacing:.2px}
+/* Location sheet */
+#dim{position:absolute;inset:0;z-index:100;background:rgba(0,0,0,.54);opacity:0;pointer-events:none;transition:opacity .22s}
+#dim.open{opacity:1;pointer-events:auto}
+#locationSheet{position:absolute;z-index:110;inset-inline:0;inset-block-start:24%;inset-block-end:0;border-radius:24px 24px 0 0;background:var(--panel);box-shadow:0 -12px 42px rgba(0,0,0,.4);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding-block-end:env(safe-area-inset-bottom);display:flex;flex-direction:column}
+#locationSheet.open{transform:none}
+.sheet-grab{width:32px;height:4px;border-radius:4px;background:#444957;margin:7px auto 0;flex:none}
+.sheet-header{height:59px;display:flex;align-items:center;justify-content:space-between;padding-inline:16px;flex:none}
+.sheet-title{font-size:22px;font-weight:700;margin:0}
+.sheet-actions{display:flex;gap:10px;direction:ltr}.sheet-actions button{width:32px;height:32px;border:0;border-radius:50%;background:#252a35;color:#aab0bd;display:grid;place-items:center;cursor:pointer}.sheet-actions svg{width:17px;height:17px}
+.search-box{margin:3px 14px 8px;height:48px;border-radius:15px;background:#1e222d;display:flex;align-items:center;padding-inline:13px;gap:10px;flex:none}
+.search-box svg{width:19px;height:19px;color:#858c9d}.search-box input{width:100%;min-width:0;background:none;border:0;outline:0;color:var(--text);font-size:16px;text-align:start}.search-box input::placeholder{color:#858b9c}
+.location-list{overflow-y:auto;overscroll-behavior:contain;padding:0 9px 18px;scrollbar-width:none}.location-list::-webkit-scrollbar{display:none}
+.auto-location{height:69px;display:flex;align-items:center;gap:11px;padding-inline:9px;cursor:pointer;border-radius:12px}
+.auto-bolt{width:34px;height:34px;flex:none;background:var(--blue);border-radius:50%;display:grid;place-items:center;color:#fff}.auto-bolt svg{width:18px;height:18px}
+.auto-copy{flex:1;min-width:0}.auto-title{font-size:17px;font-weight:700}.auto-sub{font-size:14px;color:#9ca3b3}
+.selected-mark{width:21px;height:21px;color:var(--blue);opacity:0}.auto-location.selected .selected-mark,.location-item.selected .selected-mark{opacity:1}
+.list-heading{height:29px;display:flex;justify-content:space-between;color:#9ba1b1;font-size:14px;padding-inline:10px;align-items:center}
+.location-item{height:50px;display:flex;align-items:center;gap:11px;padding-inline:9px;position:relative;cursor:pointer;border-radius:8px}
+.location-item:after{content:"";position:absolute;inset-inline:9px;inset-block-end:0;height:1px;background:#252a34}
+.location-item:active,.auto-location:active{background:rgba(255,255,255,.045)}
+.location-item .selected-mark{width:18px;height:18px;flex:none}
+.flag{width:27px;height:27px;border-radius:50%;overflow:hidden;flex:none}.flag svg{width:100%;height:100%;display:block}
+.location-name{flex:1;min-width:0;font-size:17px;font-weight:500;display:flex;align-items:center;gap:8px}
+.fast-badge{font-size:12px;color:#34d65c;background:#12301f;border-radius:10px;padding:2px 8px}
+.location-ping{display:flex;align-items:center;gap:7px;direction:ltr;width:76px;color:#cbd0db;font:600 14px/1 var(--font)}
+/* Inner pages */
+.inner-page{padding:55px 15px calc(30px + env(safe-area-inset-bottom));min-height:100%}
+.back-btn{position:absolute;z-index:3;inset-block-start:10px;inset-inline-start:14px;width:34px;height:34px;border:0;border-radius:50%;background:#171a22;display:grid;place-items:center;cursor:pointer}
+.back-btn svg{width:17px;height:17px;color:#dce0e8}
+.page-title{font-size:32px;font-weight:800;line-height:1.5;margin:0 3px 16px}
+.section-label{font-size:15px;font-weight:600;color:#a4aaba;margin:21px 14px 9px}
+.group{background:var(--panel);border-radius:20px;overflow:hidden}
+.setting-row{min-height:57px;display:flex;align-items:center;gap:12px;padding:8px 14px;position:relative;cursor:pointer}
+.setting-row:not(:last-child):after{content:"";position:absolute;inset-inline:14px;inset-inline-start:63px;inset-block-end:0;height:1px;background:var(--line)}
+.setting-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:white;flex:none}.setting-icon svg{width:17px;height:17px}
+.setting-text{flex:1;min-width:0;font-size:17px;font-weight:500;line-height:1.55}
+.setting-sub{display:block;color:var(--muted);font-size:13px;font-weight:400;line-height:1.5}
+.setting-value{color:#949aab;font-size:14px;font-weight:400;max-width:136px;text-align:end;line-height:1.45}
+.row-chevron{width:16px;height:16px;color:#73798a;flex:none}
+.toggle-mini{width:48px;height:29px;border:0;border-radius:20px;background:#383d49;position:relative;flex:none;padding:0;transition:background .2s;cursor:pointer}
+.toggle-mini:after{content:"";position:absolute;width:25px;height:25px;inset-block-start:2px;inset-inline-start:2px;border-radius:50%;background:#fff;transition:inset-inline-start .22s}
+.toggle-mini[aria-checked="true"]{background:#2fd05a}.toggle-mini[aria-checked="true"]:after{inset-inline-start:21px}
+.account-card{min-height:76px;border-radius:19px;background:var(--panel);display:flex;align-items:center;padding:11px 14px;gap:13px;cursor:pointer}
+.account-avatar{width:49px;height:49px;flex:none;border-radius:50%;display:grid;place-items:center;background:#102148;color:#5896ff}.account-avatar svg{width:28px;height:28px}
+.account-copy{flex:1;min-width:0;text-align:center}.account-email{font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis}.account-caption{font-size:14px;color:var(--muted);line-height:1.6}
+/* Report */
+.report-chips{display:flex;flex-wrap:wrap;gap:9px;margin:9px 0 20px}
+.report-chip{border:1px solid #292e39;background:#12151c;color:#f2f4f7;border-radius:22px;padding:9px 16px;font-size:15px;cursor:pointer}
+.report-chip.selected{border-color:#4388f5;background:#1a3157}
+.report-text{width:100%;min-height:155px;border:0;outline:0;resize:vertical;border-radius:18px;background:#171a22;color:#f4f5f8;padding:15px;font-size:16px;line-height:1.9;text-align:start}
+.report-count{font-size:13px;color:var(--muted);margin:8px 12px 18px}
+.kv-row{min-height:51px;display:flex;align-items:center;padding-inline:14px;position:relative;gap:8px}
+.kv-row:not(:last-child):after{content:"";position:absolute;inset-inline:14px;inset-block-end:0;height:1px;background:var(--line)}
+.kv-key{flex:1;font-size:16px;font-weight:500}.kv-value{font-size:15px;color:var(--muted);text-align:end}
+.action-btn{min-height:51px;margin-block-start:20px;border:0;border-radius:15px;background:var(--blue);color:#fff;font-weight:700;font-size:17px;width:100%;cursor:pointer}
+/* Detail views */
+.about-logo{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0 22px}
+.about-logo svg{width:64px;height:60px}.about-logo strong{font-size:24px;font-weight:800;direction:ltr}
+.about-version{font-size:13px;color:var(--muted)}
+.detail-note{background:var(--panel);padding:16px;border-radius:16px;color:var(--muted);line-height:2;font-size:14px;margin-block-start:14px}
+.detail-row{display:flex;align-items:center;gap:12px;padding:13px 14px;min-height:59px;border-block-end:1px solid var(--line)}
+.detail-row:last-child{border:0}.detail-main{flex:1;min-width:0}.detail-row strong{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600}.detail-row small{display:block;color:var(--muted);font-size:13px;margin-block-start:3px;word-break:break-word}
+.detail-control{border:1px solid var(--line);border-radius:11px;background:#252b37;padding:8px 11px;color:#e5e9f0;font-size:14px;max-width:150px}
+.app-symbol{flex:none;width:36px;height:36px;border-radius:11px;background:#252e43;display:grid;place-items:center;font-weight:700;color:#80aaff}
+.choice-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 14px;border-block-end:1px solid var(--line);min-height:56px;font-size:16px}
+.choice-row:last-child{border:0}.choice-row input[type=checkbox],.choice-row input[type=radio]{accent-color:#4388f5;width:18px;height:18px}
+/* Update required */
+.update-wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:74px 18px calc(40px + env(safe-area-inset-bottom));text-align:center}
+.update-icon{width:90px;height:90px;border-radius:50%;background:#0f2040;display:grid;place-items:center;margin-block-end:26px;flex:none}
+.update-icon span{width:36px;height:36px;border-radius:50%;background:#3b86f7;display:grid;place-items:center;color:#0b1a33}
+.update-icon svg{width:20px;height:20px}
+.update-title{font-size:27px;font-weight:800;line-height:1.6;margin:0 0 8px;letter-spacing:-.3px}
+.update-desc{font-size:16px;font-weight:500;line-height:2;color:var(--muted);margin:0;max-width:330px}
+.update-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;margin-block-start:22px}
+.update-chips .chip{font-size:14px;line-height:1.6;padding:8px 15px;border-radius:14px;font-weight:500;white-space:nowrap}
+.chip-version{background:#16264a;color:#6aa5ff;font-weight:700}
+.chip-version bdi{font-weight:600}
+.chip-size{background:#1a1e28;color:#c3c8d4}
+.update-panel{width:100%;max-width:430px;margin-block-start:24px}
+.update-btn{width:100%;height:56px;border:0;border-radius:30px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer;transition:transform .15s,filter .2s}
+.update-btn:active{transform:scale(.985)}
+.update-btn svg{width:21px;height:21px;flex:none}
+.update-btn.download{background:#3b7df2;color:#fff}
+.update-btn.install{background:var(--green);color:#06210f}
+.update-cancel{width:100%;height:54px;margin-block-start:12px;border:1px solid #2b303c;border-radius:28px;background:transparent;color:var(--text);font-size:17px;font-weight:700;cursor:pointer}
+.update-progress{background:var(--panel);border-radius:20px;padding:17px 18px 16px;text-align:start}
+.progress-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:16px;font-weight:600;line-height:1.6}
+.progress-percent{color:#5a97ff;font-size:14px;font-weight:700;direction:ltr;flex:none}
+.progress-track{height:5px;border-radius:5px;background:#272c38;margin-block-start:14px;overflow:hidden}
+.progress-fill{height:100%;width:0;min-width:0;border-radius:5px;background:linear-gradient(270deg,#3b7df2,#6aa5ff);transition:width .15s linear}
+.progress-speed{font-size:14px;font-weight:500;color:var(--muted);margin-block-start:13px;text-align:start}
+[hidden]{display:none!important}
+/* Toast / Light */
+.toast{position:absolute;z-index:300;inset-block-end:calc(20px + env(safe-area-inset-bottom));inset-inline-start:50%;transform:translate(-50%,15px);background:#282d38;color:#fff;border-radius:14px;padding:11px 17px;font-size:14px;opacity:0;pointer-events:none;white-space:nowrap;transition:.2s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+#app[data-theme="light"]{--bg:#f2f3f7;--panel:#fff;--panel2:#f5f6fa;--line:#e5e7ed;--text:#202431;--muted:#777f90;color-scheme:light}
+#app[data-theme="light"] .brand-name{color:#151923}#app[data-theme="light"] #status h1{color:#202431}
+#app[data-theme="light"] .info-card{box-shadow:0 5px 25px #00000008}
+#app[data-theme="light"] .leaflet-container{background:#f2f3f7}
+#app[data-theme="light"] .report-text{background:#fff;color:#202431}
+#app[data-theme="light"] .report-chip{background:#fff;color:#202431;border-color:#e0e3ea}
+#app[data-theme="light"] .search-box{background:#eef0f5}
+#app[data-theme="light"] #locationSheet{background:#fff}
+#app[data-theme="light"] .detail-control{background:#f1f2f6;color:#202431}
+#app[data-theme="light"] .map-credit{color:#6f7788}
+#app[data-theme="light"] .chip-size{background:#e9ecf2;color:#4a5263}
+#app[data-theme="light"] .chip-version{background:#e3edff;color:#2f6fe0}
+#app[data-theme="light"] .progress-track{background:#e4e7ee}
+#app[data-theme="light"] .update-cancel{border-color:#d6dae3}
+#app[data-theme="light"] .zdx-marker .core{background:#f2f3f7}
+@media(max-height:680px){#mapArea{width:min(100%,41dvh,440px)}#status{margin-block-start:3px}#status h1{font-size:24px}#status p{font-size:14px}.switch-wrap{margin-block-start:19px}.home-spacer{min-height:18px}.info-card{height:118px}.info-row{height:59px}#trafficRow{inset-block-start:59px}.info-separator{inset-block-start:59px}}
+@media(min-width:700px){#app{box-shadow:0 0 70px rgba(0,0,0,.4)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+/* Direction-specific exceptions only */
+html[dir="ltr"] .brand{left:18px;right:auto}
+html[dir="ltr"] .profile-button{right:17px;left:auto}
+html[dir="ltr"] .back-btn{inset-inline-start:auto;inset-inline-end:14px}
+html[dir="ltr"] .info-row{direction:ltr}
+html[dir="ltr"] .info-copy{text-align:start}
+html[dir="ltr"] .info-left{direction:rtl}
+html[dir="ltr"] .location-ping{direction:ltr}
+html[dir="ltr"] .progress-percent{direction:ltr}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+ <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+ <symbol id="ic-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="ic-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+ <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4M4 4v4h4M4 13a8 8 0 0 0 14 4m2 3v-4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+ <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+ <symbol id="ic-bolt" viewBox="0 0 24 24"><path d="m13.5 2-8.5 11.5h6L10 22l9-12h-6z" fill="currentColor"/></symbol>
+ <symbol id="ic-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5L20 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="ic-power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></symbol>
+ <symbol id="ic-infinity" viewBox="0 0 24 24"><path d="M7 7c-2.4 0-4 2-4 5s1.6 5 4 5c2.1 0 3.2-1.8 5-5s2.9-5 5-5c2.4 0 4 2 4 5s-1.6 5-4 5c-2.1 0-3.2-1.8-5-5S9.1 7 7 7Z" fill="none" stroke="currentColor" stroke-width="2.1"/></symbol>
+ <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="ic-tunnel" viewBox="0 0 24 24"><path d="M12 4v5m0 0-5 10m5-10 5 10M5 19h5m4 0h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="4" r="1.5" fill="currentColor"/></symbol>
+ <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M4 7h8m4 0h4M4 17h3m4 0h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M4 19V12h4v7zm6 0V6h4v13zm6 0V9h4v10z" fill="currentColor"/></symbol>
+ <symbol id="ic-bug" viewBox="0 0 24 24"><path d="M9 8a3 3 0 0 1 6 0m-8 4h10m-9 4h8M4 10h3m10 0h3M5 18l3-2m11 2-3-2M5 6l3 2m11-2-3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="12" cy="13.5" rx="4.5" ry="5.5" fill="currentColor"/></symbol>
+ <symbol id="ic-language" viewBox="0 0 24 24"><path d="M4 6h10M9 4v2m-3 0c1 4 3 6 6 8m1-8c-1 4-3 6-7 8m7 6 4-10 4 10m-6.5-3h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+ <symbol id="ic-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></symbol>
+ <symbol id="ic-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+ <symbol id="ic-chat" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" fill="currentColor"/><path d="M8 10h8m-8 3h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></symbol>
+ <symbol id="ic-route" viewBox="0 0 24 24"><path d="M6 4h6a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="17" r="2.4" fill="currentColor"/></symbol>
+ <symbol id="ic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 11v5m0-8v.1" stroke="#858b9c" stroke-width="2" stroke-linecap="round"/></symbol>
+ <symbol id="ic-download" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 6v9m-4-4 4 4 4-4" fill="none" stroke="#4388f5" stroke-width="2" stroke-linecap="round"/></symbol>
+ <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+ <symbol id="ic-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" fill="currentColor"/><path d="M14 3v5h5m-9 5h5m-5 3h5" fill="none" stroke="#5144c8" stroke-width="1.5" stroke-linecap="round"/></symbol>
+ <symbol id="ic-scale" viewBox="0 0 24 24"><path d="M12 4v16m-6 0h12M4 8h16M7 8l-3 6a3 3 0 0 0 6 0zm10 0-3 6a3 3 0 0 0 6 0z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+ <symbol id="ic-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="ic-download-line" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="ic-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 12.3 2.7 2.7 5.3-5.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<div id="app">
+<main class="page" id="home">
+ <div id="homeInner">
+  <header class="header">
+   <div class="brand"><span class="brand-name">ZedX</span><svg class="brand-mark" viewBox="0 0 168 132"><path d="M35 0h73L88 28H54L28 66l26 34h16V84H58l14-22h8v70H35L0 66z" fill="#f2f4f8"/><path d="M126 0h42l-56 66 56 66h-42L84 66z" fill="#4388f5"/></svg></div>
+   <button class="profile-button" id="profile" aria-label="Settings"><svg><use href="#ic-user"/></svg></button>
+  </header>
+  <section id="mapArea" aria-label="Connection route map">
+   <div id="map"></div>
+   <div class="map-loading" id="mapLoading">در حال آماده‌سازی نقشه…</div>
+   <div class="map-fallback" id="mapFallback"></div>
+   <div class="map-credit">Natural Earth · Leaflet</div>
+  </section>
+  <section id="status" aria-live="polite"><h1 id="statusTitle" data-i18n="disconnected">متصل نیستی</h1><p id="statusSubtitle" data-i18n="tapToConnect">یک لمس تا اینترنت آزاد</p></section>
+  <div class="switch-wrap">
+   <button id="connectionSwitch" type="button" role="switch" aria-checked="false" aria-label="VPN connection">
+    <span class="switch-arrows" aria-hidden="true"><svg viewBox="0 0 12 28"><path d="m9 6-5 8 5 8" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><svg viewBox="0 0 12 28"><path d="m9 6-5 8 5 8" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><svg viewBox="0 0 12 28"><path d="m9 6-5 8 5 8" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span>
+    <span class="switch-knob"><svg id="switchIcon"><use href="#ic-power"/></svg></span>
+   </button>
+  </div>
+  <div class="home-spacer"></div>
+  <section class="info-card" aria-label="Connection information">
+   <div class="info-row" id="locationRow" role="button" tabindex="0" aria-label="Select server">
+    <div class="country-icon" id="locationFlag"></div>
+    <div class="info-copy"><div class="info-title" id="locationTitle" data-i18n="automatic">خودکار</div><div class="info-sub" id="locationSubtitle" data-i18n="autoDesc">بهترین سرور را خودمان انتخاب می‌کنیم</div></div>
+    <div class="info-left" id="locationMeta"><svg class="chevron"><use href="#ic-left"/></svg></div>
+   </div>
+   <div class="info-separator"></div>
+   <div class="info-row" id="trafficRow">
+    <div class="traffic-icon"><svg><use href="#ic-infinity"/></svg></div>
+    <div class="info-copy"><div class="info-title" id="trafficTitle" data-i18n="idleTitle">آماده اتصال</div><div class="info-sub" id="trafficSubtitle" data-i18n="idleDesc">سوییچ را بزن تا وصل شوی</div></div>
+   </div>
+  </section>
+ </div>
+</main>
+
+<section class="page hidden" id="settings">
+ <button class="back-btn" data-back aria-label="Back"><svg><use href="#ic-left"/></svg></button>
+ <div class="inner-page">
+  <h1 class="page-title" data-i18n="settings">تنظیمات</h1>
+  <div class="account-card" id="accountCard" role="button" tabindex="0"><div class="account-avatar"><svg><use href="#ic-user"/></svg></div><div class="account-copy"><div class="account-email" data-i18n="googleLogin">ورود با گوگل</div><div class="account-caption" data-i18n="googleDesc">حساب کاربری و همگام‌سازی</div></div></div>
+  <div class="section-label" data-i18n="connection">اتصال</div>
+  <div class="group">
+   <div class="setting-row"><span class="setting-icon" style="background:#f1565d"><svg><use href="#ic-shield"/></svg></span><span class="setting-text" data-i18n="adBlock">مسدود کردن تبلیغات</span><button class="toggle-mini" data-pref="adBlock" role="switch" aria-checked="true" aria-label="Ad blocking preference"></button></div>
+   <div class="setting-row" data-open="split"><span class="setting-icon" style="background:#109bb7"><svg><use href="#ic-tunnel"/></svg></span><span class="setting-text" data-i18n="splitTunnel">تونل‌سازی جداگانه</span><span class="setting-value" id="appsCount">۳۸ برنامه بیرون از تونل</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+   <div class="setting-row" data-open="advanced"><span class="setting-icon" style="background:#8b92a4"><svg><use href="#ic-sliders"/></svg></span><span class="setting-text" data-i18n="advanced">تنظیمات پیشرفته</span><span class="setting-value" id="protocolValue">خودکار</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+   <div class="setting-row"><span class="setting-icon" style="background:#5044e5"><svg><use href="#ic-chart"/></svg></span><span class="setting-text"><span data-i18n="connectionReport">ارسال گزارش اتصال</span><span class="setting-sub" data-i18n="connectionReportDesc">اطلاعات فنی ناشناس برای بهبود اتصال</span></span><button class="toggle-mini" data-pref="connectionReport" role="switch" aria-checked="false" disabled aria-label="Connection report preference"></button></div>
+   <div class="setting-row"><span class="setting-icon" style="background:#f5a524"><svg><use href="#ic-bug"/></svg></span><span class="setting-text"><span data-i18n="crashReport">ارسال گزارش خطا (کرش)</span><span class="setting-sub" data-i18n="crashReportDesc">ارسال ناشناس گزارش خطای برنامه</span></span><button class="toggle-mini" data-pref="crashReport" role="switch" aria-checked="false" disabled aria-label="Crash report preference"></button></div>
+  </div>
+  <div class="section-label" data-i18n="general">عمومی</div>
+  <div class="group">
+   <div class="setting-row" id="languageRow"><span class="setting-icon" style="background:#5b4de0"><svg><use href="#ic-language"/></svg></span><span class="setting-text" data-i18n="language">زبان</span><span class="setting-value" id="languageValue">فارسی</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+   <div class="setting-row" id="themeRow"><span class="setting-icon" style="background:#0e93b3"><svg><use href="#ic-theme"/></svg></span><span class="setting-text" data-i18n="appearance">ظاهر</span><span class="setting-value" id="themeValue">هماهنگ با سیستم</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+   <div class="setting-row" data-open="devices"><span class="setting-icon" style="background:#4388f5"><svg><use href="#ic-phone"/></svg></span><span class="setting-text" data-i18n="devices">دستگاه‌ها</span><span class="setting-value" id="deviceValue">این گوشی</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+   <div class="setting-row" data-open="report"><span class="setting-icon" style="background:#f5a524"><svg><use href="#ic-chat"/></svg></span><span class="setting-text" data-i18n="reportProblem">گزارش مشکل</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+   <div class="setting-row" data-open="routes"><span class="setting-icon" style="background:#4388f5"><svg><use href="#ic-route"/></svg></span><span class="setting-text" data-i18n="backupRoutes">مسیرهای پشتیبان</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+   <div class="setting-row" data-open="about"><span class="setting-icon" style="background:#8b92a4"><svg><use href="#ic-info"/></svg></span><span class="setting-text">ZedX</span><svg class="row-chevron"><use href="#ic-left"/></svg></div>
+  </div>
+  <div class="group" style="margin-block-start:22px"><div class="setting-row" style="justify-content:center;color:#4388f5" data-action="logout" data-i18n="logout">خروج از حساب</div><div class="setting-row" style="justify-content:center;color:#f0605d" data-action="delete" data-i18n="deleteAccount">حذف حساب</div></div>
+ </div>
+</section>
+
+<section class="page hidden" id="report">
+ <button class="back-btn" data-back aria-label="Back"><svg><use href="#ic-left"/></svg></button>
+ <div class="inner-page">
+  <h1 class="page-title" data-i18n="reportProblem">گزارش مشکل</h1>
+  <div class="section-label" data-i18n="whatProblem">چه مشکلی؟</div>
+  <div class="report-chips"><button class="report-chip" data-i18n="notConnecting">وصل نمی‌شود</button><button class="report-chip" data-i18n="slow">کند است</button><button class="report-chip" data-i18n="unstable">قطع و وصل می‌شود</button><button class="report-chip" data-i18n="loginIssue">ورود</button><button class="report-chip" data-i18n="other">چیز دیگر</button></div>
+  <div class="section-label" data-i18n="whatHappened">چه شد؟</div>
+  <textarea class="report-text" id="reportText" maxlength="2000" data-placeholder="reportPlaceholder" placeholder="توضیح کوتاه دربارهٔ مشکل"></textarea>
+  <div class="report-count" id="reportCount">۰ از ۲۰۰۰</div>
+  <div class="section-label" data-i18n="includedInReport">همراه گزارش فرستاده می‌شود</div>
+  <div class="group"><div class="kv-row"><span class="kv-key" data-i18n="version">نسخه</span><span class="kv-value" id="reportVersion"></span></div><div class="kv-row"><span class="kv-key" data-i18n="device">دستگاه</span><span class="kv-value" id="reportDevice"></span></div><div class="kv-row"><span class="kv-key" data-i18n="selectedLocation">انتخاب اتصال</span><span class="kv-value" id="reportLocation">خودکار</span></div><div class="kv-row"><span class="kv-key" data-i18n="connectionStatus">وضعیت اتصال</span><span class="kv-value" id="reportStatus">وصل نیست</span></div></div>
+  <p class="account-caption" style="margin:10px 3px" data-i18n="reportDisabledNote">ارسال گزارش پشتیبانی در این نسخه غیرفعال است.</p>
+  <button class="action-btn" id="sendReport" data-i18n="saveReport" disabled>ذخیره گزارش</button>
+ </div>
+</section>
+
+<section class="page hidden" id="about">
+ <button class="back-btn" data-back aria-label="Back"><svg><use href="#ic-left"/></svg></button>
+ <div class="inner-page">
+  <h1 class="page-title" data-i18n="about">درباره ZedX</h1>
+  <div class="about-logo"><svg viewBox="0 0 168 132"><path d="M35 0h73L88 28H54L28 66l26 34h16V84H58l14-22h8v70H35L0 66z" fill="#f2f4f8"/><path d="M126 0h42l-56 66 56 66h-42L84 66z" fill="#4388f5"/></svg><strong>ZedX</strong><span class="about-version" id="aboutVersion">Android</span></div>
+  <div class="group"><div class="setting-row" data-open="updates"><span class="setting-icon" style="background:#4388f5"><svg><use href="#ic-download"/></svg></span><span class="setting-text" data-i18n="checkUpdates">بررسی به‌روزرسانی</span><span class="fast-badge" id="updateBadge" hidden></span><svg class="row-chevron"><use href="#ic-left"/></svg></div><div class="setting-row" data-open="privacy"><span class="setting-icon" style="background:#16a34a"><svg><use href="#ic-lock"/></svg></span><span class="setting-text" data-i18n="privacy">سیاست حریم خصوصی</span><svg class="row-chevron"><use href="#ic-left"/></svg></div><div class="setting-row" data-open="terms"><span class="setting-icon" style="background:#5144d8"><svg><use href="#ic-file"/></svg></span><span class="setting-text" data-i18n="terms">شرایط استفاده</span><svg class="row-chevron"><use href="#ic-left"/></svg></div><div class="setting-row" data-open="licenses"><span class="setting-icon" style="background:#8b92a4"><svg><use href="#ic-scale"/></svg></span><span class="setting-text" data-i18n="licenses">مجوزهای متن‌باز</span><svg class="row-chevron"><use href="#ic-left"/></svg></div></div>
+ </div>
+</section>
+
+<section class="page hidden" id="detailPage">
+ <button class="back-btn" data-back aria-label="Back"><svg><use href="#ic-left"/></svg></button>
+ <div class="inner-page"><h1 class="page-title" id="detailTitle"></h1><div class="group" id="detailContent"></div></div>
+</section>
+
+<section class="page hidden" id="updatePage">
+ <button class="back-btn" data-back aria-label="Back"><svg><use href="#ic-left"/></svg></button>
+ <div class="update-wrap">
+  <div class="update-icon"><span><svg><use href="#ic-arrow-up"/></svg></span></div>
+  <h1 class="update-title" id="updateTitle" data-i18n="updateTitle">به‌روزرسانی</h1>
+  <p class="update-desc" id="updateDesc" data-i18n="updateAvailableDesc">نسخه جدید ZedX آماده نصب است.</p>
+  <div class="update-chips" id="updateChips" hidden>
+   <span class="chip chip-version" id="updateVersionChip"></span>
+   <span class="chip chip-size" id="updateSizeChip"></span>
+  </div>
+  <p class="update-error" id="updateError" hidden></p>
+  <div class="update-panel">
+   <div class="update-progress" id="updateProgress" hidden>
+    <div class="progress-head"><span class="progress-count" id="progressCount"></span><span class="progress-percent" id="progressPercent"></span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-speed" id="progressSpeed" hidden></div>
+   </div>
+   <button class="update-btn download" id="updateDownload"><svg><use href="#ic-download-line"/></svg><span data-i18n="downloadUpdate">دریافت نسخه جدید</span></button>
+   <button class="update-btn install" id="updateInstall" hidden><svg><use href="#ic-check-circle"/></svg><span data-i18n="installUpdate">نصب نسخه جدید</span></button>
+   <button class="update-cancel" id="updateCancel" hidden data-i18n="cancel">انصراف</button>
+  </div>
+ </div>
+</section>
+
+<div id="dim"></div>
+<section id="locationSheet" aria-label="Locations">
+ <div class="sheet-grab"></div>
+ <div class="sheet-header"><h2 class="sheet-title" data-i18n="locations">لوکیشن‌ها</h2><div class="sheet-actions"><button id="closeLocations" aria-label="Close"><svg><use href="#ic-close"/></svg></button><button id="refreshLocations" aria-label="Refresh"><svg><use href="#ic-refresh"/></svg></button></div></div>
+ <label class="search-box"><svg><use href="#ic-search"/></svg><input id="locationSearch" type="search" data-placeholder="searchCountry" placeholder="جستجوی کشور" autocomplete="off"></label>
+ <div class="location-list" id="locationList"></div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script src="lib/leaflet.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
