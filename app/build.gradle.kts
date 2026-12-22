@@ -1,0 +1,61 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+val zedxVersionName = (project.findProperty("zedxVersionName") as String?) ?: "1.0.0"
+val zedxVersionCode = (project.findProperty("zedxVersionCode") as String?)?.toInt() ?: 1
+
+android {
+    namespace = "com.zedx.vpn"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.zedx.vpn"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = zedxVersionCode
+        versionName = zedxVersionName
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("ZEDX_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrEmpty()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("ZEDX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ZEDX_KEY_ALIAS")
+                keyPassword = System.getenv("ZEDX_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    packaging {
+        // Keep the native libraries compressed to make the APK smaller.
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    implementation(files("libs/zedxcore.aar"))
+    implementation("androidx.webkit:webkit:1.12.1")
+}

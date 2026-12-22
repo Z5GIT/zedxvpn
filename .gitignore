@@ -1,0 +1,21 @@
+# Build outputs
+.gradle/
+build/
+app/build/
+app/release/
+app/libs/
+local.properties
+*.iml
+.idea/
+
+# Third-party web assets: fetched by .github/workflows/release.yml (and needed locally for builds/tests)
+app/src/main/assets/lib/
+app/src/main/assets/fonts/
+app/src/main/assets/data/
+app/src/main/assets/geosite.dat
+
+# Local design source (the generated app/src/main/assets/ZedX.html is in the repo)
+design/
+
+# Local tooling
+*.log
